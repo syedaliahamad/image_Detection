@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>YOLO Image Detection</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        #status { color: blue; font-weight: bold; }
+        #error  { color: red;  font-weight: bold; }
+        #outputImg { margin-top: 10px; display: none; border: 2px solid #ccc; }
+    </style>
+</head>
+<body>
+
+<h2>YOLO Image Detection</h2>
+
+<input type="file" id="imageInput" accept="image/*">
+<button onclick="upload()">Upload & Detect</button>
+
+<p id="status"></p>
+<p id="error"></p>
+
+<h3>Detections:</h3>
+<ul id="results"></ul>
+
+<h3>Output Image:</h3>
+<img id="outputImg" width="500"/>
+
+<script>
+    function upload() {
+        const fileInput = document.getElementById("imageInput");
+        const file = fileInput.files[0];
+
+        document.getElementById("results").innerHTML = "";
+        document.getElementById("status").innerText = "";
+        document.getElementById("error").innerText = "";
+        document.getElementById("outputImg").style.display = "none";
+
+        if (!file) {
+            document.getElementById("error").innerText = "Please select an image first.";
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", file);
+
+        document.getElementById("status").innerText = "Uploading and detecting...";
+
+        // ✅ Use relative URL — no more hardcoded http://127.0.0.1:5000
+        fetch("/detect", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("Server error: " + res.status);
+            return res.json();
+        })
+        .then(data => {
+            console.log("Server response:", data);
+
+            if (data.error) {
+                document.getElementById("error").innerText = "Error: " + data.error;
+                return;
+            }
+
+            const list = document.getElementById("results");
+            if (data.detections.length === 0) {
+                list.innerHTML = "<li>No objects detected</li>";
+            } else {
+                data.detections.forEach(item => {
+                    const li = document.createElement("li");
+                    li.innerText = `${item.name} — ${item.confidence}% confidence`;
+                    list.appendChild(li);
+                });
+            }
+
+            // ✅ Relative URL for image too
+            const imageUrl = "/outputs/" + data.output_image + "?t=" + new Date().getTime();
+            console.log("Loading image from:", imageUrl);
+
+            const img = document.getElementById("outputImg");
+
+            img.onload = () => {
+                img.style.display = "block";
+                document.getElementById("status").innerText =
+                    `Done! Found ${data.detections.length} object(s).`;
+            };
+
+            img.onerror = () => {
+                document.getElementById("error").innerText =
+                    "Detection done but output image failed to load.";
+                console.error("Image failed to load:", imageUrl);
+            };
+
+            img.src = imageUrl;
+        })
+        .catch(err => {
+            document.getElementById("status").innerText = "";
+            document.getElementById("error").innerText = "Error: " + err.message;
+            console.error("Fetch error:", err);
+        });
+    }
+</script>
+
+</body>
+</html>
